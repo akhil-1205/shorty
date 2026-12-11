@@ -1,26 +1,48 @@
 package main
 
+import (
+    "context"
+
+    "github.com/jackc/pgx/v5/pgxpool"
+)
+
 type Store struct {
-	links map[string]string
+	pool *pgxpool.Pool
 }
 
-func NewStore() *Store {
-	links := make(map[string]string)
+func NewStore(pool *pgxpool.Pool) *Store {
 
 	store := Store{
-		links: links,
+		pool: pool,
 	}
 
 	return &store
 }
 
-// unsafe if another goroutine is writing too
-func (s *Store) Save(code, url string) {
-	s.links[code] = url
+func (s *Store) Save(code, url string) error {
+    query := `
+        INSERT INTO links (code, url)
+        VALUES ($1, $2)
+    `
+
+    _, err := s.pool.Exec(context.Background(), query, code, url)
+
+    return err
 }
 
-// unsafe if another goroutine is writing
 func (s *Store) Get(code string) (string, bool) {
-	url, ok := s.links[code]
-	return url, ok
+    query := `
+        SELECT url
+        FROM links
+        WHERE code = $1
+    `
+
+    var url string
+
+    err := s.pool.QueryRow(context.Background(), query, code).Scan(&url)
+    if err != nil {
+        return "", false
+    }
+
+    return url, true
 }

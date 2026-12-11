@@ -4,10 +4,24 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+
+	"github.com/joho/godotenv"
 )
 
 func main() {
-	store := NewStore()
+
+	err := godotenv.Load()
+	if err != nil {
+		log.Fatal("Error loading .env file")
+	}
+	
+	pool, err := NewDBPool()
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer pool.Close()
+
+	store := NewStore(pool)
 	h := NewHandler(store)
 
 	http.HandleFunc("POST /shorten", h.shorten)
