@@ -1,0 +1,46 @@
+name: Migrate Database
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "migrations/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db-migrate
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    name: Run goose migrations
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+
+      - name: Install goose
+        run: go install github.com/pressly/goose/v3/cmd/goose@v3.30.2
+
+      - name: Add goose to PATH
+        run: echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+
+      - name: Show migration status
+        run: goose -dir migrations postgres "$DATABASE_URL" status
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+
+      - name: Apply migrations
+        run: goose -dir migrations postgres "$DATABASE_URL" up
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
